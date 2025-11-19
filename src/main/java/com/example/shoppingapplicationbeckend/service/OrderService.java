@@ -12,9 +12,11 @@ import com.example.shoppingapplicationbeckend.exception.NotEnoughInventoryExcept
 import com.example.shoppingapplicationbeckend.dto.OrderItemRequest;
 import com.example.shoppingapplicationbeckend.security.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.shoppingapplicationbeckend.exception.ApiException;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,14 +45,14 @@ public class OrderService {
         // Validate user exists
         Optional<User> userOpt = userDao.findById(userId);
         if (!userOpt.isPresent()) {
-            throw new RuntimeException("User not found with id: " + userId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found with id: " + userId);
         }
 
         // Validate all products exist and have sufficient stock BEFORE creating order
         for (OrderItemRequest item : items) {
             Optional<Product> productOpt = productDao.findById(item.getProductId());
             if (!productOpt.isPresent()) {
-                throw new RuntimeException("Product not found with id: " + item.getProductId());
+                throw new ApiException(HttpStatus.NOT_FOUND, "Product not found with id: " + item.getProductId());
             }
 
             Product product = productOpt.get();
@@ -107,7 +109,7 @@ public class OrderService {
         Optional<Order> orderOpt = orderDao.findById(orderId);
 
         if (!orderOpt.isPresent()) {
-            throw new RuntimeException("Order not found with id:" + orderId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Order not found with id:" + orderId);
         }
 
         Order order = orderOpt.get();
@@ -134,7 +136,7 @@ public class OrderService {
 
         Optional<User> userOpt = userDao.findById(currentUserId);
         if (!userOpt.isPresent()) {
-            throw new RuntimeException("User not found with id: " + currentUserId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found with id: " + currentUserId);
         }
         return orderDao.findByUser(userOpt.get());
     }
@@ -150,7 +152,7 @@ public class OrderService {
         boolean isAdmin = SecurityUtil.isAdmin();
         Optional<Order> orderOpt = orderDao.findById(orderId);
         if (!orderOpt.isPresent()) {
-            throw new RuntimeException("Order not found with id: " + orderId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Order not found with id: " + orderId);
         }
 
         Order order = orderOpt.get();
@@ -158,19 +160,19 @@ public class OrderService {
         if (!isAdmin) {
             if (currentUserId == null || order.getUser() == null || order.getUser().getUserId() == null ||
                 !order.getUser().getUserId().equals(currentUserId)) {
-                throw new RuntimeException("You can only cancel your own orders");
+                throw new ApiException(HttpStatus.FORBIDDEN, "You can only cancel your own orders");
             }
         }
         String currentStatus = order.getOrderStatus();
 
         if ("CANCELED".equals(currentStatus)) {
-            throw new RuntimeException("Order is already canceled");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Order is already canceled");
         }
         if ("COMPLETED".equals(currentStatus)) {
-            throw new RuntimeException("Cannot cancel a completed order");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot cancel a completed order");
         }
         if (!"PROCESSING".equals(currentStatus)) {
-            throw new RuntimeException("Only processing orders can be canceled");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only processing orders can be canceled");
         }
 
         // Restore product stock for each item in the order
@@ -195,22 +197,22 @@ public class OrderService {
     public Order completeOrder(Long orderId) {
         Optional<Order> orderOpt = orderDao.findById(orderId);
         if (!orderOpt.isPresent()) {
-            throw new RuntimeException("Order not found with id: " + orderId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Order not found with id: " + orderId);
         }
 
         Order order = orderOpt.get();
         String currentStatus = order.getOrderStatus();
 
         if ("CANCELED".equals(currentStatus)) {
-            throw new RuntimeException("Cannot complete a canceled order");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot complete a canceled order");
         }
 
         if ("COMPLETED".equals(currentStatus)) {
-            throw new RuntimeException("Order is already completed");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Order is already completed");
         }
 
         if (!"PROCESSING".equals(currentStatus)) {
-            throw new RuntimeException("Only processing orders can be completed");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Only processing orders can be completed");
         }
 
         // Update order status to COMPLETED

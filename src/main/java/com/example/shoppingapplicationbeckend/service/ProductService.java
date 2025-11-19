@@ -7,8 +7,11 @@ import com.example.shoppingapplicationbeckend.model.OrderItem;
 import com.example.shoppingapplicationbeckend.model.Product;
 import com.example.shoppingapplicationbeckend.security.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.shoppingapplicationbeckend.dto.ProductStatsInfo;
+import com.example.shoppingapplicationbeckend.exception.ApiException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,16 +38,16 @@ public class ProductService {
     public Product createProduct(String name, String description, Double retailPrice, 
                                Double wholesalePrice, Integer quantity) {
         if (name == null || name.trim().isEmpty()) {
-            throw new RuntimeException("Product name is required");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Product name is required");
         }
         if (retailPrice == null || retailPrice <= 0) {
-            throw new RuntimeException("Valid retail price is required");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid retail price is required");
         }
         if (wholesalePrice == null || wholesalePrice <= 0) {
-            throw new RuntimeException("Valid wholesale price is required");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid wholesale price is required");
         }
         if (quantity == null || quantity < 0) {
-            throw new RuntimeException("Valid quantity is required");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid quantity is required");
         }
         Product product = new Product();
         product.setName(name);
@@ -63,9 +66,9 @@ public class ProductService {
     public Optional<Product> getProductById(Long productId) {
         boolean isAdmin = SecurityUtil.isAdmin();
         Optional<Product> productOpt= productDao.findById(productId);
-        if (!productOpt.isPresent()) throw new RuntimeException("Order not found with id:" + productId);
+        if (!productOpt.isPresent()) throw new ApiException(HttpStatus.NOT_FOUND, "Order not found with id:" + productId);
         Product product = productOpt.get();
-        if (!isAdmin && product.getQuantity() == 0) throw new RuntimeException("Limited Access with id" + productId);
+        if (!isAdmin && product.getQuantity() == 0) throw new ApiException(HttpStatus.FORBIDDEN, "Limited Access with id" + productId);
         return productOpt;
     }
 
@@ -74,14 +77,14 @@ public class ProductService {
                                Double retailPrice, Double wholesalePrice, Integer quantity) {
         Optional<Product> productOpt = productDao.findById(productId);
         if (!productOpt.isPresent()) {
-            throw new RuntimeException("Product not found with id: " + productId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Product not found with id: " + productId);
         }
 
         Product product = productOpt.get();
 
         if (name != null) {
             if (name.trim().isEmpty()) {
-                throw new RuntimeException("Product name cannot be empty");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Product name cannot be empty");
             }
             product.setName(name.trim());
         }
@@ -92,27 +95,27 @@ public class ProductService {
 
         if (retailPrice != null) {
             if (retailPrice <= 0) {
-                throw new RuntimeException("Retail price must be positive");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Retail price must be positive");
             }
             product.setRetailPrice(retailPrice);
         }
 
         if (wholesalePrice != null) {
             if (wholesalePrice <= 0) {
-                throw new RuntimeException("Wholesale price must be positive");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Wholesale price must be positive");
             }
             product.setWholesalePrice(wholesalePrice);
         }
 
         if (quantity != null) {
             if (quantity < 0) {
-                throw new RuntimeException("Quantity cannot be negative");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Quantity cannot be negative");
             }
             product.setQuantity(quantity);
         }
 
         if (product.getRetailPrice() < product.getWholesalePrice()) {
-            throw new RuntimeException("Retail price should be greater than or equal to wholesale price");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Retail price should be greater than or equal to wholesale price");
         }
 
         product.setUpdatedAt(Instant.now());
@@ -127,7 +130,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> getFrequentProductsForUser(Long userId, int limit) {
+    public List<ProductStatsInfo> getFrequentProductsForUser(Long userId, int limit) {
         if (userId == null || limit <= 0) {
             return Collections.emptyList();
         }
@@ -172,21 +175,22 @@ public class ProductService {
             return Long.compare(left.getKey(), right.getKey());
         });
 
-        List<Product> frequentProducts = new ArrayList<>(Math.min(limit, entries.size()));
+        List<ProductStatsInfo> frequentProducts = new ArrayList<>(Math.min(limit, entries.size()));
         for (Map.Entry<Long, Long> entry : entries) {
             if (frequentProducts.size() >= limit) {
                 break;
             }
             Product product = productById.get(entry.getKey());
+            product.setQuantity(quantityByProductId.get(product.getProductId()).intValue());
             if (product != null) {
-                frequentProducts.add(product);
+                frequentProducts.add(new ProductStatsInfo(product, entry.getValue().toString()));
             }
         }
 
         return frequentProducts;
     }
 
-    public List<Product> getMostRecentlyPurchasedProductsForUser(int limit){
+    public List<ProductStatsInfo> getMostRecentlyPurchasedProductsForUser(int limit){
         if (limit <= 0) {
             return Collections.emptyList();
         }
@@ -257,21 +261,21 @@ public class ProductService {
             return Long.compare(left.getKey(), right.getKey());
         });
 
-        List<Product> recentProducts = new ArrayList<>(Math.min(limit, entries.size()));
+        List<ProductStatsInfo> recentProducts = new ArrayList<>(Math.min(limit, entries.size()));
         for (Map.Entry<Long, Instant> entry : entries) {
             if (recentProducts.size() >= limit) {
                 break;
             }
             Product product = productById.get(entry.getKey());
             if (product != null) {
-                recentProducts.add(product);
+                recentProducts.add(new ProductStatsInfo(product, entry.getValue().toString()));
             }
         }
 
         return recentProducts;
     }
 
-    public List<Product> getMostProfitableProductsAdmin(int limit) {
+    public List<ProductStatsInfo> getMostProfitableProductsAdminWithProfit(int limit) {
         if (limit <= 0) {
             return Collections.emptyList();
         }
@@ -348,21 +352,21 @@ public class ProductService {
             return Long.compare(left.getKey(), right.getKey());
         });
 
-        List<Product> profitableProducts = new ArrayList<>(Math.min(limit, entries.size()));
+        List<ProductStatsInfo> result = new ArrayList<>(Math.min(limit, entries.size()));
         for (Map.Entry<Long, Double> entry : entries) {
-            if (profitableProducts.size() >= limit) {
+            if (result.size() >= limit) {
                 break;
             }
             Product product = productById.get(entry.getKey());
             if (product != null) {
-                profitableProducts.add(product);
+                result.add(new ProductStatsInfo(product, entry.getValue().toString()));
             }
         }
 
-        return profitableProducts;
+        return result;
     }
 
-    public List<Product> getMostPopularProductsAdmin(int limit) {
+    public List<ProductStatsInfo> getMostPopularProductsAdmin(int limit) {
         if (limit <= 0) {
             return Collections.emptyList();
         }
@@ -428,18 +432,76 @@ public class ProductService {
             return Long.compare(left.getKey(), right.getKey());
         });
 
-        List<Product> popularProducts = new ArrayList<>(Math.min(limit, entries.size()));
+        //List<Product> popularProducts = new ArrayList<>(Math.min(limit, entries.size()));
+        List<ProductStatsInfo> result = new ArrayList<>(Math.min(limit, entries.size()));
         for (Map.Entry<Long, Long> entry : entries) {
-            if (popularProducts.size() >= limit) {
+            if (result.size() >= limit) {
                 break;
             }
             Product product = productById.get(entry.getKey());
             if (product != null) {
-                popularProducts.add(product);
+                //popularProducts.add(product);
+                result.add(new ProductStatsInfo(product, Long.toString(entry.getValue())));
             }
         }
 
-        return popularProducts;
+        return result;
+    }
+    public ProductStatsInfo getProductsBySaleTotal() {
+        List<Product> products = productDao.findAll();
+        if (products.isEmpty()) {
+            return null;
+        }
+
+        double totalSales = 0.0;
+        // boolean hasContributions = false;
+
+        for (Product product : products) {
+            if (product == null) {
+                continue;
+            }
+
+            List<OrderItem> orderItems = product.getOrderItems();
+            if (orderItems == null || orderItems.isEmpty()) {
+                continue;
+            }
+
+            for (OrderItem orderItem : orderItems) {
+                if (orderItem == null) {
+                    continue;
+                }
+
+                Order order = orderItem.getOrder();
+                if (order == null) {
+                    continue;
+                }
+
+                String status = order.getOrderStatus();
+                if (status == null || !"COMPLETED".equalsIgnoreCase(status)) {
+                    continue;
+                }
+
+                Integer quantity = orderItem.getQuantity();
+                if (quantity == null || quantity <= 0) {
+                    continue;
+                }
+
+                Double purchasedPrice = orderItem.getPurchasedPrice();
+                if (purchasedPrice == null) {
+                    continue;
+                }
+
+                totalSales +=  quantity;
+                //hasContributions = true;
+            }
+        }
+
+        Product fake = new Product();
+        fake.setProductId(0L);
+        fake.setName("TOTAL_SALES");
+        fake.setDescription("Total sales of all products");
+
+        return new ProductStatsInfo(fake, Double.toString(totalSales));
     }
 }
 

@@ -18,8 +18,8 @@ import java.util.Optional;
 import org.springframework.security.access.AccessDeniedException;
 
 @RestController
+@CrossOrigin
 @RequestMapping("/orders")
-@CrossOrigin(origins = "*")
 public class OrderController {
 
     private final OrderService orderService;

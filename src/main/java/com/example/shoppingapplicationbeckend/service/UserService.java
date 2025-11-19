@@ -5,8 +5,10 @@ import com.example.shoppingapplicationbeckend.dao.UserDao;
 import com.example.shoppingapplicationbeckend.model.Permission;
 import com.example.shoppingapplicationbeckend.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.shoppingapplicationbeckend.exception.ApiException;
 
 import java.time.Instant;
 
@@ -26,10 +28,10 @@ public class UserService {
     // User Registration with plain text password
     public User registerUser(String username, String email, String password) {
         if (userDao.existsByEmail(email)) {
-            throw new RuntimeException("User with email " + email + " already exists");
+            throw new ApiException(HttpStatus.CONFLICT, "User with email " + email + " already exists");
         }
         if (userDao.existsByUsername(username)) {
-            throw new RuntimeException("User with username " + username + " already exists");
+            throw new ApiException(HttpStatus.CONFLICT, "User with username " + username + " already exists");
         }
         User newUser = new User();
         Instant now = Instant.now();

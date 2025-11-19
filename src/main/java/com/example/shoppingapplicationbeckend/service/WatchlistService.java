@@ -6,8 +6,10 @@ import com.example.shoppingapplicationbeckend.model.User;
 import com.example.shoppingapplicationbeckend.model.Product;
 import com.example.shoppingapplicationbeckend.security.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.shoppingapplicationbeckend.exception.ApiException;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -32,12 +34,12 @@ public class WatchlistService {
         Long userId = SecurityUtil.getCurrentUserId();
         Optional<User> userOpt = userDao.findById(userId);
         if (!userOpt.isPresent()) {
-            throw new RuntimeException("User not found with id: " + userId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found with id: " + userId);
         }
 
         Optional<Product> productOpt = productDao.findById(productId);
         if (!productOpt.isPresent()) {
-            throw new RuntimeException("Product not found with id: " + productId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Product not found with id: " + productId);
         }
 
         User user = userOpt.get();
@@ -45,7 +47,7 @@ public class WatchlistService {
 
         Integer availableQuantity = product.getQuantity();
         if (availableQuantity == null || availableQuantity <= 0) {
-            throw new RuntimeException("Product out of stock with id: " + productId);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Product out of stock with id: " + productId);
         }
 
         Set<Product> watchlist = user.getWatchlist();
@@ -70,12 +72,12 @@ public class WatchlistService {
         Long userId = SecurityUtil.getCurrentUserId();
         Optional<User> userOpt = userDao.findById(userId);
         if (!userOpt.isPresent()) {
-            throw new RuntimeException("User not found with id: " + userId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found with id: " + userId);
         }
 
         Optional<Product> productOpt = productDao.findById(productId);
         if (!productOpt.isPresent()) {
-            throw new RuntimeException("Product not found with id: " + productId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "Product not found with id: " + productId);
         }
 
         User user = userOpt.get();
@@ -115,12 +117,12 @@ public class WatchlistService {
     public Set<Product> getUserWatchlist() {
         Long userId = SecurityUtil.getCurrentUserId();
         if (userId == null) {
-            throw new RuntimeException("No authenticated user found.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "No authenticated user found.");
         }
         boolean isAdmin = SecurityUtil.isAdmin();
         Optional<User> userOpt = userDao.findById(userId);
         if (!userOpt.isPresent()) {
-            throw new RuntimeException("User not found with id: " + userId);
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found with id: " + userId);
         }
 
         Set<Product> watchlist = userOpt.get().getWatchlist();

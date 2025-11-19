@@ -14,8 +14,8 @@ import java.util.Set;
 
 
 @RestController
+@CrossOrigin
 @RequestMapping("/watchlist")
-@CrossOrigin(origins = "*")
 public class WatchlistController {
 
     private final WatchlistService watchlistService;

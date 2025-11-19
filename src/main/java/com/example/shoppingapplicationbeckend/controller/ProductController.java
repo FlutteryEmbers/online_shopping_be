@@ -15,8 +15,8 @@ import com.example.shoppingapplicationbeckend.dto.*;
 import com.example.shoppingapplicationbeckend.security.SecurityUtil;
 
 @RestController
+@CrossOrigin
 @RequestMapping("/products")
-@CrossOrigin(origins = "*")
 public class ProductController {
 
     private final ProductService productService;
@@ -106,7 +106,7 @@ public class ProductController {
                 return jsonViewSupport.respond(HttpStatus.UNAUTHORIZED, ApiResponse.error("User not authenticated"));
             }
 
-            List<Product> frequentProducts = productService.getFrequentProductsForUser(currentUserId, limit);
+            List<ProductStatsInfo> frequentProducts = productService.getFrequentProductsForUser(currentUserId, limit);
             if (frequentProducts.isEmpty()) {
                 return jsonViewSupport.respondOk(ApiResponse.success("No frequent products available yet", frequentProducts));
             }
@@ -124,7 +124,7 @@ public class ProductController {
     @GetMapping("/recent/{limit}")
     public ResponseEntity<?> getMostRecentlyPurchasedProducts(@PathVariable int limit) {
         try {
-            List<Product> products = productService.getMostRecentlyPurchasedProductsForUser(limit);
+            List<ProductStatsInfo> products = productService.getMostRecentlyPurchasedProductsForUser(limit);
             return jsonViewSupport.respondOk(ApiResponse.success(products));
         } catch (Exception e) {
             return jsonViewSupport.respond(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponse.error("error", e.getMessage()));
@@ -135,8 +135,8 @@ public class ProductController {
     @GetMapping("/profit/{limit}")
     public ResponseEntity<?> getMostProfitableProducts(@PathVariable int limit) {
         try {
-            List<Product> products = productService.getMostProfitableProductsAdmin(limit);
-            return jsonViewSupport.respondOk(ApiResponse.success(products));
+            List<ProductStatsInfo> result = productService.getMostProfitableProductsAdminWithProfit(limit);
+            return jsonViewSupport.respondOk(ApiResponse.success("Most profitable products with total profit", result));
         } catch (Exception e) {
             return jsonViewSupport.respond(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponse.error("error", e.getMessage()));
         }
@@ -146,8 +146,18 @@ public class ProductController {
     @GetMapping("/popular/{limit}")
     public ResponseEntity<?> getMostPopularProducts(@PathVariable int limit) {
         try {
-            List<Product> products = productService.getMostPopularProductsAdmin(limit);
+            List<ProductStatsInfo> products = productService.getMostPopularProductsAdmin(limit);
             return jsonViewSupport.respondOk(ApiResponse.success(products));
+        } catch (Exception e) {
+            return jsonViewSupport.respond(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponse.error("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/sale_total")
+    public ResponseEntity<?> getProductsBySaleTotal() {
+        try {
+            ProductStatsInfo productsInfo = productService.getProductsBySaleTotal();
+            return jsonViewSupport.respondOk(ApiResponse.success(productsInfo));
         } catch (Exception e) {
             return jsonViewSupport.respond(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponse.error("error", e.getMessage()));
         }
